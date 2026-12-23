@@ -63,10 +63,38 @@ main .summon:after{background:#deff7c;color:#123826;content:'✦';font:700 3.6cq
 #crypt button:disabled{opacity:.65}
 #crypt small{font-size:13px;letter-spacing:0;font-weight:500;line-height:1.3}
 @media(max-aspect-ratio:1/1){aside:has(#crypt:not([hidden])){max-height:calc(100dvh - min(96vw,calc(100dvh - 220px)) - 30px);overflow:auto}}
+#lobby::backdrop{background:#102f27a8;backdrop-filter:blur(5px)}
+#lobby{width:min(92vw,390px);padding:clamp(20px,5vw,34px);background:#faf7ef;color:#203c32;border-radius:18px;box-shadow:0 20px 80px #102f274d}
+#login{display:grid;gap:14px}
+#brand{font:normal 54px/.98 Georgia;letter-spacing:-.06em}
+#login label{font-weight:600;font-size:14px;margin-top:5px}
+#login input,#login button,#link{width:100%;border-radius:8px;font:500 16px system-ui;padding:12px}
+#login input,#link{margin-top:6px;border:1px solid #aab9ab;background:white;color:#203c32}
+#login #enter,#invite{background:#203c32;color:white;font-weight:600}
+#login #local{border:none;text-decoration:underline;padding:4px;font-size:14px}
+#msg{color:#95332a}#msg:empty{display:none}
+#net,#invite,#link,#home{grid-column:1/-1}
+#net{font-weight:600;overflow-wrap:anywhere;line-height:1.45}
+#net span{display:block;font-size:13px;color:#45675b}
+#link{margin:0}
+aside [hidden],#login [hidden]{display:none!important}
+@media(max-aspect-ratio:1/1){#net{font-size:14px}#home{grid-column:auto}}
 </style>
-<main></main><aside><small>DOS JUGADORES · VARIANTE</small><h1>Ajedroz</h1><section><h2 id="turn"></h2><span id="hint"></span><div id="crypt" hidden></div><div id="directions" hidden></div><button id="electric" hidden>⚡ Onda eléctrica</button></section>
-<button id="full">⛶　Pantalla completa</button><button onclick="flip=!flip;draw()">↻　Girar tablero</button><button id="back" onclick="revert()">↶　Deshacer</button><button onclick="if(!stack.length||confirm('¿Empezar otra partida?'))start()">Nueva partida</button><button id="theme" onclick="heroes=!heroes;draw()">Ver piezas clásicas</button><select id="speed" aria-label="Velocidad de animación"><option value="1">Animación normal</option><option value="1.75">Cámara lenta</option><option value="0.5">Animación rápida</option><option value="0">Sin animación</option></select><button id="replay" onclick="replayMove()">▷ Repetir jugada</button><article></article></aside>
+<main></main><aside><small>DOS JUGADORES · VARIANTE</small><h1>Ajedroz</h1><div id="net" aria-live="polite" hidden><div id="names"></div><span id="state"></span></div><button id="invite" hidden>Compartir invitación</button><input id="link" readonly onclick="this.select()" aria-label="Enlace de invitación" hidden><section><h2 id="turn"></h2><span id="hint"></span><div id="crypt" hidden></div><div id="directions" hidden></div><button id="electric" hidden>⚡ Onda eléctrica</button></section>
+<button id="full">⛶　Pantalla completa</button><button onclick="flip=!flip;draw()">↻　Girar tablero</button><button id="back" onclick="revert()">↶　Deshacer</button><button id="restart" onclick="if(!stack.length||confirm('¿Empezar otra partida?'))start()">Nueva partida</button><button id="theme" onclick="heroes=!heroes;draw()">Ver piezas clásicas</button><select id="speed" aria-label="Velocidad de animación"><option value="1">Animación normal</option><option value="1.75">Cámara lenta</option><option value="0.5">Animación rápida</option><option value="0">Sin animación</option></select><button id="replay" onclick="replayMove()">▷ Repetir jugada</button><button id="home">Jugar en línea</button><article></article></aside>
 <dialog>Elegí una pieza para coronar<p></p></dialog>
+<dialog id="lobby" aria-labelledby="brand">
+<form id="login">
+<small>♞　 DOS JUGADORES</small>
+<div id="brand">Ajedroz</div>
+<div id="desc">Creá una sala y compartí el enlace con tu rival.</div>
+<label>Tu nombre<input id="nick" placeholder="Escribí tu nombre" maxlength="24" autocomplete="nickname" required></label>
+<button id="enter">Crear sala</button>
+<button type="button" id="resume" hidden>Retomar partida</button>
+<div id="msg" role="alert"></div>
+<button type="button" id="local">Jugar en este dispositivo</button>
+<small style="letter-spacing:0;font-weight:400">Las salas vencen tras 7 días sin jugadas.</small>
+</form></dialog>
 <script>
 const $=q=>document.querySelector(q),glyph='♟♜♞♝♛♚',types='prnbqk',side=p=>!p?0:p===p.toUpperCase()?1:-1,R=i=>i>>3,C=i=>i&7,sq=i=>'abcdefgh'[C(i)]+(8-R(i)),icon=p=>glyph[types.indexOf(p.toLowerCase())];
 let heroes=true;
@@ -454,7 +482,7 @@ $('#speed').onchange=()=>{
  document.body.classList.toggle('quiet',!Number($('#speed').value));
  if(stack.length)replayMove();else draw();
 };
-function play(j,q){let old=s;stack.push(s);s=step(s,pick,j,q);pick=-1;chosen=null;draw();animateMove(old,s)}
+function localMove(j,q){let old=s;stack.push(s);s=step(s,pick,j,q);pick=-1;chosen=null;draw();animateMove(old,s)}
 function revert(){if(stack.length){let next=s;s=stack.pop();pick=-1;chosen=null;draw();animateMove(s,next,true)}}
 function draw(){
 let danger=check(s,s.t),alive=hasAction(s),mat=s.b.join('').replace(/[kK]/g,''),end=!alive||s.half>=150||(!s.graves?.length&&/^[n]?$/i.test(mat)),opts=pick<0?[]:chosen?summonSquares(s,chosen):legal(s,pick);
@@ -516,7 +544,7 @@ if(activeB){
 }
 $('#back').disabled=!stack.length;
 $('#replay').disabled=!stack.length||!Number($('#speed').value);
-let board=$('main');board.replaceChildren();
+ended=end;if(me&&!end&&!unlocked())$('#hint').textContent=joined?'Jugás con las '+(me===1?'blancas':'negras'):'Compartí el enlace para empezar.';let board=$('main');board.replaceChildren();
 for(let n=0;n<64;n++){
 let i=flip?63-n:n,p=s.b[i],el=document.createElement('button');
 el.className=[(R(i)+C(i))%2?'dark':'',s.last.includes(i)?'last':'',danger&&p===(s.t===1?'K':'k')?'red':'',i===pick?'sel':'',i!==pick&&opts.includes(i)?(p?'take':'go'):''].join(' ');
@@ -563,7 +591,7 @@ el.innerHTML=(p?figure(p,s.z?.[i]):'')+(C(n)===0?'<i>'+(8-R(i))+'</i>':'')+(R(n)
 const grit=s.dust?.findLast(x=>x.at===i);
 if(grit)el.insertAdjacentHTML('beforeend',debris(grit));
 if(path)el.innerHTML+='<span class="compass">'+arrows[flip?-path.d:path.d]+'</span>';
-el.onclick=()=>{if(end)return;if(chooseDir.has(i)){play(chooseDir.get(i));return}if(i!==pick&&opts.includes(i)&&!(activeB&&p)){
+el.onclick=()=>{if(end||!unlocked())return;if(chooseDir.has(i)){play(chooseDir.get(i));return}if(i!==pick&&opts.includes(i)&&!(activeB&&p)){
 if(chosen){play(i,chosen);return}if(s.b[pick].toLowerCase()==='p'&&R(i)===(s.t===1?0:7)){
 $('dialog p').replaceChildren();for(let q of 'qrbn'){let btn=document.createElement('button');let piece=s.t===1?q.toUpperCase():q;btn.innerHTML=hero(piece);btn.title=label(piece);btn.onclick=()=>{$('dialog').close();play(i,q)};$('dialog p').append(btn)}$('dialog').showModal()
 }else play(i)
@@ -575,6 +603,103 @@ board.setAttribute('aria-label',stable?'Tablero de 64 casillas cuadradas':'Table
 $('article').textContent=s.log.map((x,i)=>(i%2?'   ':(i?'\n':'')+(i/2+1)+'.  ')+x).join('');$('article').scrollTop=1e6}
 $('#full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{alert('En Mac usá Control + Comando + F.')}};
 document.onfullscreenchange=()=>$('#full').textContent=document.fullscreenElement?'Salir de pantalla completa':'⛶　Pantalla completa';
-start()
+const endpoint='https://ajedroz-salas.dariotower.chatgpt.site/api/room';
+const lobby=$('#lobby'),nick=$('#nick'),msg=$('#msg'),enter=$('#enter');
+let room='',key='',me=0,joined=false,busy=false,online=false,timer,invite='',pending,ended=false;
+const random=()=>crypto.randomUUID().replaceAll('-','');
+const valid=x=>/^[a-f0-9]{32}$/.test(x);
+function get(k){try{return localStorage.getItem('ajz.'+k)||''}catch{return ''}}
+function save(k,v){try{localStorage.setItem('ajz.'+k,v)}catch{}}
+function setup(){
+ invite=location.hash.slice(1);
+ nick.value=get('nick');
+ $('#desc').textContent=invite?'Te invitaron a jugar. Entrá con tu nombre para ocupar las negras.':'Creá una sala y compartí el enlace con tu rival.';
+ enter.textContent=invite?'Entrar a la sala':'Crear sala';
+ $('#resume').hidden=!get(invite||get('last'));
+ if(invite&&get(invite)){$('#desc').textContent='Ya jugaste en esta sala. Podés volver con tus piezas.';enter.textContent='Entrar como rival'}
+ lobby.showModal();
+}
+lobby.oncancel=e=>e.preventDefault();
+$('#local').onclick=()=>{lobby.close();history.replaceState(null,'',location.pathname+location.search)};
+$('#home').onclick=()=>{history.replaceState(null,'',location.pathname+'?v=salas1');location.reload()};
+$('#login').onsubmit=e=>{e.preventDefault();if(!nick.value.trim()){msg.textContent='Escribí tu nombre.';return}connect(false)};
+$('#resume').onclick=()=>connect(true);
+function connect(resume){
+ if(busy)return;
+ room=resume?(invite||get('last')):(invite||random());
+ if(!valid(room)){msg.textContent='Revisá el enlace de invitación.';room='';return}
+ key=resume?get(room):random();
+ sync({name:resume?undefined:nick.value.trim(),rev:resume||invite?0:-1});
+}
+function unlocked(){return !room||online&&joined&&me===s.t&&!pending}
+function status(){
+ if(!me)return;
+ $('#state').textContent=!online?'Sin conexión · Reintentando…':pending?'Enviando jugada…':!joined?'Esperando a tu rival…':ended?'Partida terminada':me===s.t?'Tu turno':'Turno rival';
+}
+async function sync(extra={}){
+ if(busy||!room)return;
+ busy=true;clearTimeout(timer);
+ const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),9000);
+ if(!me){msg.textContent='Conectando…';enter.disabled=true}
+ try{
+ const res=await fetch(endpoint,{method:'POST',body:JSON.stringify({room,key,rev:stack.length,...extra,...pending}),signal:controller.signal,credentials:'omit',cache:'no-store'});
+ if(!res.ok)throw Error();
+ const r=await res.json();
+ if(r.error){
+ pending=null;
+ if(!me){msg.textContent=r.error;room='';return}
+ $('#hint').textContent=r.error;
+ if(r.error.includes('venció')){online=false;clearTimeout(timer);room='expired';return}
+ return;
+ }
+ if(![1,-1].includes(r.me)||stack.length+r.moves.length!==r.rev)throw Error();
+ const first=!me,change=joined!==!!r.black;
+ online=true;joined=!!r.black;if(r.moves.length)pending=null;me=r.me;
+ if(first){
+ if(!get(room))save(room,key);save('last',room);save('nick',me===1?r.white:r.black);
+ history.replaceState(null,'','#'+room);
+ flip=me===-1;
+ $('#back').hidden=$('#restart').hidden=true;
+ $('#home').textContent='Salir de la sala';
+ $('#net').hidden=false;lobby.close()
+ }
+ if(first||change){
+ $('#names').textContent='♔ '+r.white+(me===1?' (vos)':'')+'　♚ '+(r.black||'…')+(me===-1?' (vos)':'');
+ $('#invite').hidden=joined;$('#link').hidden=true;
+ }
+ for(const [i,j,q] of r.moves){
+ stack.push(s);s=step(s,i,j,typeof q==='number'?s.graves[q]:q);
+ pick=-1;chosen=null;
+ }
+ if(first||change||r.moves.length){
+ if($('dialog').open)$('dialog').close();
+ draw();if(!first&&r.moves.length===1)animateMove(stack.at(-1),s)
+ }
+ }catch(e){
+ online=false;
+ if(!me){msg.textContent='No se pudo conectar. Volvé a intentar.';room=''}
+ }finally{
+ clearTimeout(timeout);busy=false;enter.disabled=false;status();
+ if(me&&room!=='expired')timer=setTimeout(()=>sync(),pending&&online?10:online?1200:2800)
+ }
+}
+function play(j,q='q'){
+ if(!unlocked())return;
+ if(!room)return localMove(j,q);
+ pending={rev:stack.length,cmd:[pick,j,typeof q==='object'?s.graves.indexOf(q):q]};
+ status();sync()
+}
+$('#invite').onclick=async()=>{
+ const url=location.origin+location.pathname+'?v=salas1#'+room;
+ $('#link').value=url;$('#link').hidden=false;
+ try{
+ if(navigator.share)await navigator.share({title:'Ajedroz',text:'Jugamos una partida de Ajedroz',url});
+ else{await navigator.clipboard.writeText(url);$('#invite').textContent='Enlace copiado ✓'}
+ }catch{ $('#link').select() }
+};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&me&&room!=='expired')sync()});
+window.addEventListener('hashchange',()=>location.reload());
+start();setup()
 </script></html>
+
 
