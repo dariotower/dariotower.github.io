@@ -1,4 +1,4 @@
-<!doctype html><html lang=es><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Ajedrez · Dos jugadores</title>
+<!doctype html><html lang=es><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Ajedroz · Dos jugadores</title>
 <style>
 *{box-sizing:border-box}body{background:#f4f1e8;color:#203c32;font:15px system-ui;margin:0;min-height:100dvh;display:flex;align-items:center;justify-content:center;gap:3vw}main{width:min(97dvh,72vw);aspect-ratio:1;display:grid;grid-template-columns:repeat(8,1fr);container-type:inline-size;overflow:hidden;border-radius:5px;box-shadow:0 8px 28px #233e3522}button{cursor:pointer;color:inherit;border:1px solid #aab9ab;background:transparent;font:inherit;padding:12px;border-radius:5px}main button{border:0;border-radius:0;position:relative;display:grid;place-items:center;padding:0;background:#ebe3cd;color:#527866}main .dark{background:#527866;color:#ebe3cd}b{font:10.5cqw/1 'Apple Symbols','DejaVu Sans','Segoe UI Symbol',serif;color:#152d25;filter:drop-shadow(0 2px 1px #0003);user-select:none}b.w{color:#fffdf4;-webkit-text-stroke:.16cqw #172e27}i,em{font:bold 1.65cqw Arial;position:absolute;top:4%;left:5%}em{inset:auto 5% 4% auto}.last{box-shadow:inset 0 0 0 15cqw #ffd44144}main .sel{background:#d6b15f}.go:after,.take:after{content:'';position:absolute;border-radius:50%;width:25%;height:25%;background:#173d3277}.take:after{background:none;inset:4%;width:auto;height:auto;border:.5cqw solid #edb847}main .red{background:#ca7760}
 aside{width:min(22vw,280px);display:grid;gap:10px}h1{font:normal clamp(32px,4vw,64px) Georgia;letter-spacing:-.05em;margin:0}small{letter-spacing:2px;font-size:10px;font-weight:bold}section,#full{background:#203c32;color:ivory;padding:16px;border-radius:6px}h2{font:normal 25px Georgia;margin:0 0 6px}article{max-height:19vh;overflow:auto;font:14px/1.8 monospace;white-space:pre}aside button:hover{outline:2px solid #ba9947}dialog{background:ivory;border:none;border-radius:8px}dialog button{font-size:36px}
@@ -31,8 +31,11 @@ body:not(.quiet) .red :is(svg,b){animation:warning .42s ease-in-out 2}
 #speed{background:#fffaf0;color:inherit;border:1px solid #aab9ab;border-radius:5px;font:inherit;width:100%;padding:10px 5px}
 #replay:disabled{opacity:.55}
 @media(max-height:800px) and (min-aspect-ratio:1/1){aside{gap:6px}aside button,#full,#speed{padding:7px}article{height:11dvh}section{min-height:76px;padding:10px}}
+main button.origin{background:#e4b94c}
+main button.landing{background:#79d1ba;outline:.45cqw solid #18564a;outline-offset:-.45cqw}
+main button.push:hover,main button.push:focus-visible{background:#eac461}
 </style>
-<main></main><aside><small>DOS JUGADORES · VARIANTE</small><h1>Ajedrez</h1><section><h2 id="turn"></h2><span id="hint"></span></section>
+<main></main><aside><small>DOS JUGADORES · VARIANTE</small><h1>Ajedroz</h1><section><h2 id="turn"></h2><span id="hint"></span></section>
 <button id="full">⛶　Pantalla completa</button><button onclick="flip=!flip;draw()">↻　Girar tablero</button><button id="back" onclick="revert()">↶　Deshacer</button><button onclick="if(!stack.length||confirm('¿Empezar otra partida?'))start()">Nueva partida</button><button id="theme" onclick="heroes=!heroes;draw()">Ver piezas clásicas</button><select id="speed" aria-label="Velocidad de animación"><option value="1">Animación normal</option><option value="1.75">Cámara lenta</option><option value="0.5">Animación rápida</option><option value="0">Sin animación</option></select><button id="replay" onclick="replayMove()">▷ Repetir jugada</button><article></article></aside>
 <dialog>Elegí una pieza para coronar<p></p></dialog>
 <script>
@@ -62,17 +65,35 @@ return `<svg viewBox="0 0 100 100" aria-hidden="true"><g transform="translate(${
 <text x="50" y="91" text-anchor="middle" font-family="Apple Symbols,DejaVu Sans,serif" font-size="27" fill="${trim}" stroke="none">${icon(p)}&#xfe0e;</text></g></svg>`}
 let s,stack=[],flip=false,pick=-1;
 function start(){s={b:[...'rnbqkbnrpppppppp................................PPPPPPPPRNBQKBNR'].map(x=>x==='.'?'':x),t:1,rights:[0,7,56,63],log:[],last:[],half:0};stack=[];pick=-1;draw()}
-function pushTo(a,i,j){
- if(!a.b[j]||a.b[j].toLowerCase()==='k')return -1;
- const y=R(j)+Math.sign(R(j)-R(i)),x=C(j)+Math.sign(C(j)-C(i));
- if(y<0||y>7||x<0||x>7||a.b[y*8+x])return -1;
- return y*8+x;
+function route(a,i,j){
+ const dy=Math.sign(R(j)-R(i)),dx=Math.sign(C(j)-C(i)),d=dy*8+dx;
+ if(!d||dy&&dx)return null;
+ let src=-1;
+ for(let n=i+d;;n+=d){
+  const piece=a.b[n];
+  if(piece){
+   if(piece.toLowerCase()==='k'){
+    if(n===j||side(piece)!==a.t)return null;
+   }else if(src<0)src=n;
+   else if(n===j||side(piece)!==a.t)return null;
+  }
+  if(n===j)break;
+ }
+ if(src<0)return {src,dest:-1};
+ const x=C(j)+dx,y=R(j)+dy;
+ if(x>=0&&x<8&&y>=0&&y<8&&!a.b[j+d])return {src,dest:j+d};
+ return side(a.b[src])===-a.t?{src,dest:-1}:null;
 }
 function moves(a,i,attack=false){
 let {b,t,rights}=a,p=b[i].toLowerCase(),r=R(i),c=C(i),out=[];
 function add(y,x){if(y<0||x<0||x>7||y>7)return false;let j=y*8+x;
-if(!attack&&p==='r'&&b[j]){if(pushTo(a,i,j)>=0||(side(b[j])===-t&&b[j].toLowerCase()!=='k'))out.push(j);return false}
-if(attack||side(b[j])!==t)out.push(j);return !b[j]}
+if(!attack&&p==='r'){
+ const path=route(a,i,j);
+ if(path)out.push(j);
+ return !b[j]||side(b[j])===t||!!path;
+}
+if(attack||side(b[j])!==t)out.push(j);
+return !b[j]||(attack&&p==='r'&&b[j].toLowerCase()==='k'&&side(b[j])===t)}
 if(p==='p'){
  for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
   if(!dx&&!dy)continue;
@@ -98,16 +119,17 @@ if(rights.includes(h)&&!b[i+d]&&!b[i+2*d]&&(d===1||!b[i-3])&&!check(step(a,i,i+d
 function check(a,t){let k=a.b.indexOf(t===1?'K':'k');return a.b.some((p,i)=>side(p)===-t&&moves({...a,t:-t},i,true).includes(k))}
 function step(a,i,j,q='q'){
 let b=a.b.slice(),t=a.t,p=b[i].toLowerCase(),rights=a.rights.filter(h=>h!==i&&h!==j&&(p!=='k'||R(h)!==R(i))),half=p==='p'||b[j]?0:a.half+1;
-let push=p==='r'?pushTo(a,i,j):-1;
+let {src,dest:push}=p==='r'?route(a,i,j):{src:-1,dest:-1};
+if(src>=0){b[src]='';rights=rights.filter(h=>h!==src);half=0;}
 if(push>=0){
- let moved=b[j];
+ let moved=a.b[src];
  b[push]=moved==='P'&&R(push)===0?'Q':moved==='p'&&R(push)===7?'q':moved;
  half=moved.toLowerCase()==='p'?0:a.half+1;
 }
 b[j]=b[i];b[i]='';
 if(p==='p'&&R(j)===(t===1?0:7))b[j]=t===1?q.toUpperCase():q;
 if(p==='k'&&Math.abs(i-j)===2){let h=i+(j>i?3:-4);b[(i+j)/2]=b[h];b[h]=''}
-return {b,t:-t,rights,last:push<0?[i,j]:[i,j,push],log:a.log.concat(sq(i)+(push<0&&a.b[j]?'×':'–')+sq(j)+(push<0?'':'→'+sq(push))),half}}
+return {b,t:-t,rights,src,last:push<0?[i,j]:[i,j,push],log:a.log.concat(sq(i)+(push<0&&(src>=0||a.b[j])?'×':'–')+sq(j)+(src<0?'':push<0?' ('+sq(src)+')':' · '+sq(src)+'→'+sq(push))),half}}
 function legal(a,i){
  if(side(a.b[i])!==a.t)return [];
  return moves(a,i).filter(j=>{
@@ -121,7 +143,7 @@ function animateMove(old,next,undo=false){
  const speed=Number($('#speed').value);
  if(!speed||!Element.prototype.animate)return;
  const [i,j,push]=next.last,kind=old.b[i].toLowerCase(),board=$('main'),idx=x=>flip?63-x:x;
- const victim=j;
+ const victim=next.src>=0?next.src:j;
  const capture=push===undefined&&old.b[victim];
  const time=625+Math.max(Math.abs(R(i)-R(j)),Math.abs(C(i)-C(j)))*55;
  function sprite(at,piece,frames,duration,delay=0,hide=true){
@@ -138,7 +160,7 @@ function animateMove(old,next,undo=false){
     if(!el.isConnected)return;
     if(motion.playState==='finished'){hint.textContent=original;return}
     const progress=motion.effect.getComputedTiming().progress;
-    if(progress!==null&&progress>0&&progress<1)hint.textContent=(push!==undefined?'Empuje':capture?'Captura':'Movimiento')+' · '+next.log[next.log.length-1];
+    if(progress!==null&&progress>0&&progress<1)hint.textContent=(push!==undefined?'Traslado':capture?'Captura':'Movimiento')+' · '+next.log[next.log.length-1];
     requestAnimationFrame(track);
    };
    requestAnimationFrame(track);
@@ -157,12 +179,15 @@ function animateMove(old,next,undo=false){
    frames.push({offset:at*.6,transform:'translate('+(horizontal?dx*.4:dx)+'%,'+(horizontal?dy:dy*.4)+'%) scale(1.26)'});
    frames.push({offset:at,transform:'translate('+(horizontal?0:dx)+'%,'+(horizontal?dy:0)+'%) scale(1.14)'});
   }
-  if(mode==='push')frames.push({offset:.78,transform:'translate('+(-dx*.06)+'%,'+(-dy*.06)+'%) scale(.96)'});
+  if(mode==='push'||mode==='r'){
+    const lead=mode==='push'?1.12:1.05;
+    frames.push({offset:.5,transform:'translate('+dx/2+'%,'+dy/2+'%) scale('+lead+')'});
+  }
   frames.push({transform:'translate(0,0)'});
-  sprite(to,s.b[to],frames,mode==='push'?435:mode==='n'?time+160:time,mode==='push'&&!undo?time*.48:0);
+  sprite(to,s.b[to],frames,mode==='n'?time+160:time,0);
  }
  slide(i,j,kind);
- if(push!==undefined)slide(j,push,'push');
+ if(push!==undefined)slide(next.src,push,'push');
  if(kind==='k'&&Math.abs(j-i)===2)slide(i+(j>i?3:-4),(i+j)/2,'castle');
  if(capture){
   const frames=[{opacity:1,transform:'scale(1)'},{opacity:1,transform:'scale(1.1) rotate(-8deg)'},{opacity:0,transform:'translateY(-24%) scale(.15) rotate(22deg)'}];
@@ -185,7 +210,7 @@ $('#turn').textContent=end?(!alive&&danger?'Jaque mate':'Tablas'):(s.t===1?'Blan
 $('#hint').textContent=end?(!alive&&danger?'Ganan las '+(s.t===1?'negras':'blancas'):'Partida terminada'):pick<0?'Seleccioná una pieza':opts.length?'Elegí el destino':'Sin jugadas posibles';
 $('#theme').textContent=heroes?'Ver piezas clásicas':'Ver superhéroes';
 if(!end&&pick>=0)$('#hint').textContent=label(s.b[pick]).split(' · '+(s.t===1?'Blancas':'Negras'))[0]+(opts.length?'':' · Sin jugadas');
-if(!end&&pick>=0&&s.b[pick].toLowerCase()==='r'&&opts.some(j=>s.b[j]))$('#hint').textContent='Flecha amarilla para empujar. Aro rojo para capturar.';
+if(!end&&pick>=0&&s.b[pick].toLowerCase()==='r')$('#hint').textContent=opts.length?'Lleva la primera ficha y salta las demás propias.':'Torre sin jugadas posibles.';
 if(!end&&pick>=0&&s.b[pick].toLowerCase()==='n')$('#hint').textContent='L de 2 a 7 casillas + 1 al costado. Jaque sí, mate no.';
 if(!end&&pick>=0&&s.b[pick].toLowerCase()==='p')$('#hint').textContent=opts.length?'Mové o capturá a 1 o 2 casillas en cualquier dirección, sin saltar.':'Peón sin jugadas posibles.';
 $('#back').disabled=!stack.length;
@@ -194,11 +219,30 @@ let board=$('main');board.replaceChildren();
 for(let n=0;n<64;n++){
 let i=flip?63-n:n,p=s.b[i],el=document.createElement('button');
 el.className=[(R(i)+C(i))%2?'dark':'',s.last.includes(i)?'last':'',danger&&p===(s.t===1?'K':'k')?'red':'',i===pick?'sel':'',opts.includes(i)?(p?'take':'go'):''].join(' ');
-el.title=sq(i)+(p?' · '+label(p):'');if(opts.includes(i)&&p&&s.b[pick].toLowerCase()==='r'){
- let dest=pushTo(s,pick,i);if(dest<0){el.title+=' · Capturar';}else{
- el.classList.remove('take');el.classList.add('push');
- el.dataset.arrow=({'1':'→','-1':'←','8':'↓','-8':'↑'})[(dest-i)*(flip?-1:1)];
- el.title+=' · Empujar a '+sq(dest);}
+el.title=sq(i)+(p?' · '+label(p):'');if(opts.includes(i)&&s.b[pick].toLowerCase()==='r'){
+ const {src,dest}=route(s,pick,i);
+ if(src>=0){
+  const msg='Torre a '+sq(i)+(dest<0?' · Captura en '+sq(src):' · '+roles[types.indexOf(s.b[src].toLowerCase())]+' de '+sq(src)+' a '+sq(dest));
+  el.title=msg;
+  el.classList.remove('take','go');
+  if(dest<0)el.classList.add('take');
+  else{
+   el.classList.add('push');
+   el.dataset.arrow=({'1':'→','-1':'←','8':'↓','-8':'↑'})[(dest-i)*(flip?-1:1)];
+  }
+  const preview=()=>{
+   $('#hint').textContent=msg;
+   board.children[flip?63-src:src]?.classList.add('origin');
+   if(dest>=0)board.children[flip?63-dest:dest]?.classList.add('landing');
+  };
+  const clear=()=>{
+   if(!el.isConnected)return;
+   board.querySelectorAll('.origin,.landing').forEach(x=>x.classList.remove('origin','landing'));
+   $('#hint').textContent='Lleva la primera ficha y salta las demás propias.';
+  };
+  el.onmouseenter=el.onfocus=preview;
+  el.onmouseleave=el.onblur=clear;
+ }
 }
 el.setAttribute('aria-label',el.title);
 el.innerHTML=(p?hero(p):'')+(C(n)===0?'<i>'+(8-R(i))+'</i>':'')+(R(n)===7?'<em>'+sq(i)[0]+'</em>':'');
