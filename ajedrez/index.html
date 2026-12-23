@@ -61,7 +61,7 @@ return `<svg viewBox="0 0 100 100" aria-hidden="true"><g transform="translate(${
 <path d="M13 83H87L93 94H7Z"/><circle cx="50" cy="82" r="16" fill="${shell}" stroke-width="2.5"/>
 <text x="50" y="91" text-anchor="middle" font-family="Apple Symbols,DejaVu Sans,serif" font-size="27" fill="${trim}" stroke="none">${icon(p)}&#xfe0e;</text></g></svg>`}
 let s,stack=[],flip=false,pick=-1;
-function start(){s={b:[...'rnbqkbnrpppppppp................................PPPPPPPPRNBQKBNR'].map(x=>x==='.'?'':x),t:1,e:-1,rights:[0,7,56,63],log:[],last:[],half:0};stack=[];pick=-1;draw()}
+function start(){s={b:[...'rnbqkbnrpppppppp................................PPPPPPPPRNBQKBNR'].map(x=>x==='.'?'':x),t:1,rights:[0,7,56,63],log:[],last:[],half:0};stack=[];pick=-1;draw()}
 function pushTo(a,i,j){
  if(!a.b[j]||a.b[j].toLowerCase()==='k')return -1;
  const y=R(j)+Math.sign(R(j)-R(i)),x=C(j)+Math.sign(C(j)-C(i));
@@ -69,14 +69,16 @@ function pushTo(a,i,j){
  return y*8+x;
 }
 function moves(a,i,attack=false){
-let {b,t,e,rights}=a,p=b[i].toLowerCase(),r=R(i),c=C(i),out=[];
-function add(y,x,mode=0){if(y<0||x<0||x>7||y>7)return false;let j=y*8+x;
-if(mode===1&&b[j]||mode===2&&!b[j]&&j!==e)return false;
+let {b,t,rights}=a,p=b[i].toLowerCase(),r=R(i),c=C(i),out=[];
+function add(y,x){if(y<0||x<0||x>7||y>7)return false;let j=y*8+x;
 if(!attack&&p==='r'&&b[j]){if(pushTo(a,i,j)>=0||(side(b[j])===-t&&b[j].toLowerCase()!=='k'))out.push(j);return false}
 if(attack||side(b[j])!==t)out.push(j);return !b[j]}
 if(p==='p'){
-if(!attack&&add(r-t,c,1)&&r===(t===1?6:1))add(r-2*t,c,1);
-for(let x of [c-1,c+1])add(r-t,x,attack?0:2)
+ for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+  if(!dx&&!dy)continue;
+  const clear=add(r+dy,c+dx);
+  if(clear)add(r+2*dy,c+2*dx);
+ }
 }else if(p==='n'){
  for(let length=2;length<=7;length++){
   for(let dir of [-1,1])for(let offset of [-1,1]){
@@ -103,10 +105,9 @@ if(push>=0){
  half=moved.toLowerCase()==='p'?0:a.half+1;
 }
 b[j]=b[i];b[i]='';
-if(p==='p'&&j===a.e)b[j+8*t]='';
-if(p==='p'&&[0,7].includes(R(j)))b[j]=t===1?q.toUpperCase():q;
+if(p==='p'&&R(j)===(t===1?0:7))b[j]=t===1?q.toUpperCase():q;
 if(p==='k'&&Math.abs(i-j)===2){let h=i+(j>i?3:-4);b[(i+j)/2]=b[h];b[h]=''}
-return {b,t:-t,rights,e:p==='p'&&Math.abs(i-j)===16?(i+j)/2:-1,last:push<0?[i,j]:[i,j,push],log:a.log.concat(sq(i)+(push<0&&(a.b[j]||p==='p'&&j===a.e)?'×':'–')+sq(j)+(push<0?'':'→'+sq(push))),half}}
+return {b,t:-t,rights,last:push<0?[i,j]:[i,j,push],log:a.log.concat(sq(i)+(push<0&&a.b[j]?'×':'–')+sq(j)+(push<0?'':'→'+sq(push))),half}}
 function legal(a,i){
  if(side(a.b[i])!==a.t)return [];
  return moves(a,i).filter(j=>{
@@ -120,7 +121,7 @@ function animateMove(old,next,undo=false){
  const speed=Number($('#speed').value);
  if(!speed||!Element.prototype.animate)return;
  const [i,j,push]=next.last,kind=old.b[i].toLowerCase(),board=$('main'),idx=x=>flip?63-x:x;
- const victim=kind==='p'&&j===old.e?j+8*old.t:j;
+ const victim=j;
  const capture=push===undefined&&old.b[victim];
  const time=625+Math.max(Math.abs(R(i)-R(j)),Math.abs(C(i)-C(j)))*55;
  function sprite(at,piece,frames,duration,delay=0,hide=true){
@@ -186,12 +187,13 @@ $('#theme').textContent=heroes?'Ver piezas clásicas':'Ver superhéroes';
 if(!end&&pick>=0)$('#hint').textContent=label(s.b[pick]).split(' · '+(s.t===1?'Blancas':'Negras'))[0]+(opts.length?'':' · Sin jugadas');
 if(!end&&pick>=0&&s.b[pick].toLowerCase()==='r'&&opts.some(j=>s.b[j]))$('#hint').textContent='Flecha amarilla para empujar. Aro rojo para capturar.';
 if(!end&&pick>=0&&s.b[pick].toLowerCase()==='n')$('#hint').textContent='L de 2 a 7 casillas + 1 al costado. Jaque sí, mate no.';
+if(!end&&pick>=0&&s.b[pick].toLowerCase()==='p')$('#hint').textContent=opts.length?'Mové o capturá a 1 o 2 casillas en cualquier dirección, sin saltar.':'Peón sin jugadas posibles.';
 $('#back').disabled=!stack.length;
 $('#replay').disabled=!stack.length||!Number($('#speed').value);
 let board=$('main');board.replaceChildren();
 for(let n=0;n<64;n++){
 let i=flip?63-n:n,p=s.b[i],el=document.createElement('button');
-el.className=[(R(i)+C(i))%2?'dark':'',s.last.includes(i)?'last':'',danger&&p===(s.t===1?'K':'k')?'red':'',i===pick?'sel':'',opts.includes(i)?(p||i===s.e&&s.b[pick].toLowerCase()==='p'?'take':'go'):''].join(' ');
+el.className=[(R(i)+C(i))%2?'dark':'',s.last.includes(i)?'last':'',danger&&p===(s.t===1?'K':'k')?'red':'',i===pick?'sel':'',opts.includes(i)?(p?'take':'go'):''].join(' ');
 el.title=sq(i)+(p?' · '+label(p):'');if(opts.includes(i)&&p&&s.b[pick].toLowerCase()==='r'){
  let dest=pushTo(s,pick,i);if(dest<0){el.title+=' · Capturar';}else{
  el.classList.remove('take');el.classList.add('push');
@@ -201,7 +203,7 @@ el.title=sq(i)+(p?' · '+label(p):'');if(opts.includes(i)&&p&&s.b[pick].toLowerC
 el.setAttribute('aria-label',el.title);
 el.innerHTML=(p?hero(p):'')+(C(n)===0?'<i>'+(8-R(i))+'</i>':'')+(R(n)===7?'<em>'+sq(i)[0]+'</em>':'');
 el.onclick=()=>{if(end)return;if(opts.includes(i)){
-if(s.b[pick].toLowerCase()==='p'&&[0,7].includes(R(i))){
+if(s.b[pick].toLowerCase()==='p'&&R(i)===(s.t===1?0:7)){
 $('dialog p').replaceChildren();for(let q of 'qrbn'){let btn=document.createElement('button');let piece=s.t===1?q.toUpperCase():q;btn.innerHTML=hero(piece);btn.title=label(piece);btn.onclick=()=>{$('dialog').close();play(i,q)};$('dialog p').append(btn)}$('dialog').showModal()
 }else play(i)
 }else{pick=side(p)===s.t&&pick!==i?i:-1;draw()}};
