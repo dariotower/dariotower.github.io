@@ -79,19 +79,41 @@ main .summon:after{background:#deff7c;color:#123826;content:'✦';font:700 3.6cq
 #link{margin:0}
 aside [hidden],#login [hidden]{display:none!important}
 @media(max-aspect-ratio:1/1){#net{font-size:14px}#home{grid-column:auto}}
+#lobby{width:min(94vw,460px);padding:clamp(16px,4vw,26px);max-height:94dvh}
+#login{gap:10px;grid-template-columns:minmax(0,1fr)}
+#bar,.row{display:flex;align-items:center;gap:6px}
+#bar{justify-content:space-between}
+#rooms{max-height:26dvh;overflow:auto;min-height:52px;font-size:14px}
+#rooms p{margin:6px 0}
+#directory{border-block:1px solid #b8c6bb;padding:3px 0 6px}
+#directory button{width:auto;font-size:14px;padding:10px}
+#refresh{border:none;text-decoration:underline}
+.row{padding:7px 0}
+.row+.row{border-top:1px solid #d3d9cd}
+.row div{flex:1;overflow-wrap:anywhere;font-weight:600}
+.row span{display:block;font-weight:400;font-size:12px;color:#486356}
+.row .join{background:#d2edba;border-color:#9aba88}
+#login button:disabled{opacity:.65}
+@media(max-height:720px){#brand{font-size:38px}#login{gap:6px}#login button{padding:9px}}
 </style>
 <main></main><aside><small>DOS JUGADORES · VARIANTE</small><h1>Ajedroz</h1><div id="net" aria-live="polite" hidden><div id="names"></div><span id="state"></span></div><button id="invite" hidden>Compartir invitación</button><input id="link" readonly onclick="this.select()" aria-label="Enlace de invitación" hidden><section><h2 id="turn"></h2><span id="hint"></span><div id="crypt" hidden></div><div id="directions" hidden></div><button id="electric" hidden>⚡ Onda eléctrica</button></section>
 <button id="full">⛶　Pantalla completa</button><button onclick="flip=!flip;draw()">↻　Girar tablero</button><button id="back" onclick="revert()">↶　Deshacer</button><button id="restart" onclick="if(!stack.length||confirm('¿Empezar otra partida?'))start()">Nueva partida</button><button id="theme" onclick="heroes=!heroes;draw()">Ver piezas clásicas</button><select id="speed" aria-label="Velocidad de animación"><option value="1">Animación normal</option><option value="1.75">Cámara lenta</option><option value="0.5">Animación rápida</option><option value="0">Sin animación</option></select><button id="replay" onclick="replayMove()">▷ Repetir jugada</button><button id="home">Jugar en línea</button><article></article></aside>
 <dialog>Elegí una pieza para coronar<p></p></dialog>
 <dialog id="lobby" aria-labelledby="brand">
 <form id="login">
-<small>♞　 DOS JUGADORES</small>
+<small>♞　 DOS JUGADORES + ESPECTADORES</small>
 <div id="brand">Ajedroz</div>
-<div id="desc">Creá una sala y compartí el enlace con tu rival.</div>
-<label>Tu nombre<input id="nick" placeholder="Escribí tu nombre" maxlength="24" autocomplete="nickname" required></label>
-<button id="enter">Crear sala</button>
-<button type="button" id="resume" hidden>Retomar partida</button>
+<div id="desc">Buscá a tu rival por su nombre o creá una sala. En las salas públicas se ven los apodos y la partida.</div>
+<label>Tu apodo<input id="nick" placeholder="Escribí tu apodo" maxlength="24" autocomplete="nickname" required></label>
 <div id="msg" role="alert"></div>
+<div id="directory">
+<div id="bar"><small>SALAS PÚBLICAS</small><button type="button" id="refresh">Actualizar</button></div>
+<div id="rooms">Buscando salas…</div>
+</div>
+<button id="enter">Crear sala pública</button>
+<button type="button" id="watch" hidden>Mirar la partida</button>
+<button type="button" id="resume" hidden>Retomar partida</button>
+<button type="button" id="private">Crear sala privada</button>
 <button type="button" id="local">Jugar en este dispositivo</button>
 <small style="letter-spacing:0;font-weight:400">Las salas vencen tras 7 días sin jugadas.</small>
 </form></dialog>
@@ -544,7 +566,7 @@ if(activeB){
 }
 $('#back').disabled=!stack.length;
 $('#replay').disabled=!stack.length||!Number($('#speed').value);
-ended=end;if(me&&!end&&!unlocked())$('#hint').textContent=joined?'Jugás con las '+(me===1?'blancas':'negras'):'Compartí el enlace para empezar.';let board=$('main');board.replaceChildren();
+ended=end;if(me&&!end&&!unlocked())$('#hint').textContent=me===2?'Estás mirando la partida.':joined?'Jugás con las '+(me===1?'blancas':'negras'):'Esperando al segundo jugador.';let board=$('main');board.replaceChildren();
 for(let n=0;n<64;n++){
 let i=flip?63-n:n,p=s.b[i],el=document.createElement('button');
 el.className=[(R(i)+C(i))%2?'dark':'',s.last.includes(i)?'last':'',danger&&p===(s.t===1?'K':'k')?'red':'',i===pick?'sel':'',i!==pick&&opts.includes(i)?(p?'take':'go'):''].join(' ');
@@ -610,39 +632,82 @@ const random=()=>crypto.randomUUID().replaceAll('-','');
 const valid=x=>/^[a-f0-9]{32}$/.test(x);
 function get(k){try{return localStorage.getItem('ajz.'+k)||''}catch{return ''}}
 function save(k,v){try{localStorage.setItem('ajz.'+k,v)}catch{}}
+let listing=false,previous='',refreshTimer;
+async function refresh(){
+ if(listing||invite||me||!lobby.open)return;
+ clearTimeout(refreshTimer);listing=true;
+ const box=$('#rooms'),control=new AbortController(),delay=setTimeout(()=>control.abort(),8000);
+ try{
+ const result=await fetch(endpoint,{method:'POST',body:JSON.stringify({list:true}),signal:control.signal,credentials:'omit',cache:'no-store'});
+ const {rooms}=await result.json();
+ if(!Array.isArray(rooms))throw Error();
+ const next=JSON.stringify(rooms);
+ if(previous===next||busy)return;
+ const entries=[];
+ function action(row,title,go,primary=false){
+ const button=document.createElement('button');button.type='button';button.textContent=title;
+ if(primary)button.className='join';
+ button.onclick=()=>{if(!busy)go()};row.append(button)
+ }
+ for(const item of rooms){
+ const row=document.createElement('div'),info=document.createElement('div'),detail=document.createElement('span');
+ row.className='row';info.textContent=item.white+(item.black?' vs. '+item.black:'');
+ detail.textContent=item.black?'En juego · '+item.rev+' movimientos':'Lugar libre · Negras';
+ info.append(detail);row.append(info);
+ if(get(item.id))action(row,'Volver',()=>connect(true,item.id),true);
+ else if(!item.black)action(row,'Jugar',()=>connect(false,item.id),true);
+ action(row,'Mirar',()=>connect(false,item.id,true));entries.push(row)
+ }
+ const offset=box.scrollTop;
+ box.replaceChildren(...entries);box.scrollTop=offset;
+ if(!rooms.length)box.textContent='Todavía no hay salas abiertas. Creá la primera para que te encuentren.';
+ previous=next;
+ }catch{previous='';box.textContent='No se pudo cargar la lista. Reintentando…'}
+ finally{clearTimeout(delay);listing=false;if(!me&&lobby.open)refreshTimer=setTimeout(refresh,4500)}
+}
+$('#refresh').onclick=refresh;
+$('#private').onclick=()=>connect(false,'',false,true);
+$('#watch').onclick=()=>connect(false,invite,true);
 function setup(){
  invite=location.hash.slice(1);
  nick.value=get('nick');
- $('#desc').textContent=invite?'Te invitaron a jugar. Entrá con tu nombre para ocupar las negras.':'Creá una sala y compartí el enlace con tu rival.';
- enter.textContent=invite?'Entrar a la sala':'Crear sala';
+ if(invite){
+ $('#directory').hidden=$('#private').hidden=true;
+ $('#watch').hidden=false;
+ $('#desc').textContent='Entrá con tu apodo o mirá sin ocupar un lugar. Si la sala es pública, tu apodo será visible.';
+ enter.textContent='Entrar a la sala';
+ }
  $('#resume').hidden=!get(invite||get('last'));
  if(invite&&get(invite)){$('#desc').textContent='Ya jugaste en esta sala. Podés volver con tus piezas.';enter.textContent='Entrar como rival'}
- lobby.showModal();
+ lobby.showModal();refresh();
 }
 lobby.oncancel=e=>e.preventDefault();
-$('#local').onclick=()=>{lobby.close();history.replaceState(null,'',location.pathname+location.search)};
-$('#home').onclick=()=>{history.replaceState(null,'',location.pathname+'?v=salas1');location.reload()};
+$('#local').onclick=()=>{if(busy)return;clearTimeout(refreshTimer);lobby.close();history.replaceState(null,'',location.pathname+location.search)};
+$('#home').onclick=()=>{history.replaceState(null,'',location.pathname+'?v=salas2');location.reload()};
 $('#login').onsubmit=e=>{e.preventDefault();if(!nick.value.trim()){msg.textContent='Escribí tu nombre.';return}connect(false)};
 $('#resume').onclick=()=>connect(true);
-function connect(resume){
+function connect(resume,target=invite,watch=false,privateRoom=false){
  if(busy)return;
- room=resume?(invite||get('last')):(invite||random());
+ if(!resume&&!watch&&!nick.value.trim()){msg.textContent='Escribí tu apodo para jugar.';nick.focus();return}
+ room=resume?(target||get('last')):(target||random());
  if(!valid(room)){msg.textContent='Revisá el enlace de invitación.';room='';return}
  key=resume?get(room):random();
- sync({name:resume?undefined:nick.value.trim(),rev:resume||invite?0:-1});
+ sync({name:resume||watch?undefined:nick.value.trim(),rev:resume||target?0:-1,publish:!privateRoom&&!target&&!resume,watch,allowView:!resume});
 }
 function unlocked(){return !room||online&&joined&&me===s.t&&!pending}
 function status(){
  if(!me)return;
- $('#state').textContent=!online?'Sin conexión · Reintentando…':pending?'Enviando jugada…':!joined?'Esperando a tu rival…':ended?'Partida terminada':me===s.t?'Tu turno':'Turno rival';
+ $('#state').textContent=!online?'Sin conexión · Reintentando…':me===2?'Espectador · '+(ended?'Fin de la partida':joined?'En vivo':'Esperando rival'):pending?'Enviando jugada…':!joined?'Esperando a tu rival…':ended?'Partida terminada':me===s.t?'Tu turno':'Turno rival';
 }
+let pulse=0;
 async function sync(extra={}){
  if(busy||!room)return;
  busy=true;clearTimeout(timer);
  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),9000);
  if(!me){msg.textContent='Conectando…';enter.disabled=true}
  try{
- const res=await fetch(endpoint,{method:'POST',body:JSON.stringify({room,key,rev:stack.length,...extra,...pending}),signal:controller.signal,credentials:'omit',cache:'no-store'});
+ const heartbeat=me!==2&&Date.now()>pulse&&!document.hidden;
+ const res=await fetch(endpoint,{method:'POST',body:JSON.stringify({room,key,watch:me===2,heartbeat,rev:stack.length,...extra,...pending}),signal:controller.signal,credentials:'omit',cache:'no-store'});
  if(!res.ok)throw Error();
  const r=await res.json();
  if(r.error){
@@ -652,11 +717,13 @@ async function sync(extra={}){
  if(r.error.includes('venció')){online=false;clearTimeout(timer);room='expired';return}
  return;
  }
- if(![1,-1].includes(r.me)||stack.length+r.moves.length!==r.rev)throw Error();
+ if(heartbeat)pulse=Date.now()+30000;
+ if(![1,-1,2].includes(r.me)||stack.length+r.moves.length!==r.rev)throw Error();
  const first=!me,change=joined!==!!r.black;
  online=true;joined=!!r.black;if(r.moves.length)pending=null;me=r.me;
  if(first){
- if(!get(room))save(room,key);save('last',room);save('nick',me===1?r.white:r.black);
+ clearTimeout(refreshTimer);
+ if(me!==2){if(!get(room))save(room,key);save('last',room);save('nick',me===1?r.white:r.black)}
  history.replaceState(null,'','#'+room);
  flip=me===-1;
  $('#back').hidden=$('#restart').hidden=true;
@@ -665,7 +732,7 @@ async function sync(extra={}){
  }
  if(first||change){
  $('#names').textContent='♔ '+r.white+(me===1?' (vos)':'')+'　♚ '+(r.black||'…')+(me===-1?' (vos)':'');
- $('#invite').hidden=joined;$('#link').hidden=true;
+ $('#invite').hidden=joined||me===2;$('#link').hidden=true;
  }
  for(const [i,j,q] of r.moves){
  stack.push(s);s=step(s,i,j,typeof q==='number'?s.graves[q]:q);
@@ -690,7 +757,7 @@ function play(j,q='q'){
  status();sync()
 }
 $('#invite').onclick=async()=>{
- const url=location.origin+location.pathname+'?v=salas1#'+room;
+ const url=location.origin+location.pathname+'?v=salas2#'+room;
  $('#link').value=url;$('#link').hidden=false;
  try{
  if(navigator.share)await navigator.share({title:'Ajedroz',text:'Jugamos una partida de Ajedroz',url});
