@@ -305,6 +305,18 @@ function track(a,next,i,j){
  }
  if(carry!==undefined)wear(next,next.src,carry,false);
  if(!next.pulse)wear(next,i,next.last[1],!next.trip||next.trip.far!==i||next.trip.to!==i);
+ if(a.log.length>=next.heirFrom){
+  for(const at of taken){
+   const queen=a.b[at];
+   if(queen!=='Q'&&queen!=='q')continue;
+   const home=queen==='Q'?59:3;
+   if(at===home||next.b[home])continue;
+   const pawn=queen==='Q'?'P':'p';
+   next.b[home]=pawn;
+   next.heir={home,pawn};
+   next.log[next.log.length-1]+=' · Peón en '+sq(home);
+  }
+ }
 }
 
 function step(a,i,j,q='q'){
@@ -321,6 +333,7 @@ function step(a,i,j,q='q'){
  if(next.last.length===3&&next.b[next.last[2]].toLowerCase()==='b'&&a.paths?.[next.src]){
   const pos=next.last[2];paths[pos]={home:pos,d:a.paths[next.src].d};
  }
+ next.heirFrom=a.heirFrom??0;
  track(a,next,i,j);
  next.unsafe=check(next,a.t);
  if(next.unsafe)return next;
@@ -470,6 +483,11 @@ function animateMove(old,next,undo=false){
   frames.push(frame(to));
   travel(undo?to:from,end,undo?frames.reverse():frames,600+Math.abs(R(far)-R(from))*125,delay);
  }
+ if(next.heir){
+  const {home,pawn}=next.heir;
+  const frames=[{opacity:0,transform:'scale(.12) translateY(60%)'},{opacity:1,transform:'scale(1.22)',filter:'drop-shadow(0 0 9px #ffd962)',offset:.66},{opacity:1,transform:'none'}];
+  sprite(home,pawn,undo?frames.reverse():frames,650,undo?0:next.pulse?675:time*.78,!undo,0);
+ }
  for(const trip of next.auto||[])glide(trip,undo?0:next.pulse?770:time);
  if(next.raised){
   const frames=[{opacity:0,transform:'translateY(42%) scale(.18) rotate(-24deg)'},{opacity:1,transform:'translateY(-8%) scale(1.12)',offset:.72},{opacity:1,transform:'none'}];
@@ -516,6 +534,8 @@ if(!end&&pick<0&&s.auto?.length)$('#hint').textContent=s.auto.map(m=>m.bounce?'A
 if(!end&&pick>=0&&s.b[pick].toLowerCase()==='r')$('#hint').textContent=opts.length?'Lleva la primera ficha y salta las demás propias.':'Torre sin jugadas posibles.';
 if(!end&&pick>=0&&s.b[pick].toLowerCase()==='n')$('#hint').textContent='L de 2 a 7 casillas + 1 al costado. Jaque sí, mate no.';
 if(!end&&pick>=0&&s.b[pick].toLowerCase()==='p')$('#hint').textContent=opts.length?'Mové o capturá a 1 o 2 casillas en cualquier dirección, sin saltar.':'Peón sin jugadas posibles.';
+if(!end&&pick>=0&&s.b[pick].toLowerCase()==='q')$('#hint').textContent='Si cae fuera de '+(s.t===1?'d1':'d8')+', deja un peón allí si está libre.';
+if(!end&&pick<0&&s.heir)$('#hint').textContent='Apareció un peón en '+sq(s.heir.home)+'.';
 const crypt=$('#crypt'),royal=!end&&pick>=0&&s.b[pick].toLowerCase()==='k';
 crypt.hidden=!royal;crypt.replaceChildren();
 if(royal){
@@ -683,7 +703,7 @@ function setup(){
 }
 lobby.oncancel=e=>e.preventDefault();
 $('#local').onclick=()=>{if(busy)return;clearTimeout(refreshTimer);lobby.close();history.replaceState(null,'',location.pathname+location.search)};
-$('#home').onclick=()=>{history.replaceState(null,'',location.pathname+'?v=salas2');location.reload()};
+$('#home').onclick=()=>{history.replaceState(null,'',location.pathname+'?v=reina1');location.reload()};
 $('#login').onsubmit=e=>{e.preventDefault();if(!nick.value.trim()){msg.textContent='Escribí tu nombre.';return}connect(false)};
 $('#resume').onclick=()=>connect(true);
 function connect(resume,target=invite,watch=false,privateRoom=false){
@@ -719,6 +739,7 @@ async function sync(extra={}){
  }
  if(heartbeat)pulse=Date.now()+30000;
  if(![1,-1,2].includes(r.me)||stack.length+r.moves.length!==r.rev)throw Error();
+ s.heirFrom=r.heirFrom??Number.MAX_SAFE_INTEGER;
  const first=!me,change=joined!==!!r.black;
  online=true;joined=!!r.black;if(r.moves.length)pending=null;me=r.me;
  if(first){
@@ -757,7 +778,7 @@ function play(j,q='q'){
  status();sync()
 }
 $('#invite').onclick=async()=>{
- const url=location.origin+location.pathname+'?v=salas2#'+room;
+ const url=location.origin+location.pathname+'?v=reina1#'+room;
  $('#link').value=url;$('#link').hidden=false;
  try{
  if(navigator.share)await navigator.share({title:'Ajedroz',text:'Jugamos una partida de Ajedroz',url});
@@ -768,5 +789,6 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&me&&room!
 window.addEventListener('hashchange',()=>location.reload());
 start();setup()
 </script></html>
+
 
 
